@@ -1377,7 +1377,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::claude-bridge-read", payload: {} });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::claude-bridge-read failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return {
           status_code: 404,
           body: { error: "Claude bridge not enabled" },
@@ -1398,7 +1401,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::claude-bridge-sync", payload: {} });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::claude-bridge-sync failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return {
           status_code: 404,
           body: { error: "Claude bridge not enabled" },
@@ -1441,7 +1447,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::graph-query", payload });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-query failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1459,7 +1468,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::graph-stats", payload: {} });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-stats failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1485,7 +1497,10 @@ export function registerApiTriggers(
           payload: {},
         });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-snapshot-rebuild failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1510,7 +1525,10 @@ export function registerApiTriggers(
           payload: {},
         });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-reset failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1537,7 +1555,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::graph-extract", payload: req.body });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-extract failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1602,7 +1623,10 @@ export function registerApiTriggers(
             edges: totalEdges,
           },
         };
-      } catch {
+      } catch (err) {
+        logger.warn("api::graph-build failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return graphDisabledResponse();
       }
     },
@@ -1621,7 +1645,10 @@ export function registerApiTriggers(
         const result = await sdk.trigger({ function_id: "mem::consolidate-pipeline", payload: req.body || {},
          });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::consolidate-pipeline failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return consolidationDisabledResponse();
       }
     },
@@ -1650,7 +1677,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::team-share", payload: req.body });
         return { status_code: 201, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::team-share failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Team memory not enabled" } };
       }
     },
@@ -1670,7 +1700,10 @@ export function registerApiTriggers(
         const limit = parsedLimit ?? 20;
         const result = await sdk.trigger({ function_id: "mem::team-feed", payload: { limit } });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::team-feed failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Team memory not enabled" } };
       }
     },
@@ -1688,7 +1721,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::team-profile", payload: {} });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::team-profile failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Team memory not enabled" } };
       }
     },
@@ -1774,7 +1810,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::snapshot-list", payload: {} });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::snapshots failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Snapshots not enabled" } };
       }
     },
@@ -1793,7 +1832,10 @@ export function registerApiTriggers(
         const result = await sdk.trigger({ function_id: "mem::snapshot-create", payload: req.body || {},
          });
         return { status_code: 201, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::snapshot-create failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Snapshots not enabled" } };
       }
     },
@@ -1814,7 +1856,10 @@ export function registerApiTriggers(
       try {
         const result = await sdk.trigger({ function_id: "mem::snapshot-restore", payload: req.body });
         return { status_code: 200, body: result };
-      } catch {
+      } catch (err) {
+        logger.warn("api::snapshot-restore failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { status_code: 404, body: { error: "Snapshots not enabled" } };
       }
     },

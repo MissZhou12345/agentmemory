@@ -3,6 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile, unlink, utimes, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { logger } from "../logger.js";
 
 export const IMAGES_DIR = join(homedir(), ".agentmemory", "images");
 
@@ -71,7 +72,10 @@ export async function deleteImage(filePath: string | undefined): Promise<{ delet
       return { deletedBytes: size };
     }
   } catch (err) {
-    console.error("[agentmemory] Failed to delete image context:", err);
+    logger.error("Failed to delete image", {
+      filePath,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
   return { deletedBytes: 0 };
 }
@@ -85,6 +89,9 @@ export async function touchImage(filePath: string): Promise<void> {
       await utimes(filePath, now, now);
     }
   } catch (err) {
-    // Ignore touch errors silently
+    logger.warn("Failed to touch image mtime", {
+      filePath,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 }

@@ -107,9 +107,10 @@ describe("QueryExpansion", () => {
 
     const result = (await sdk.trigger("mem::expand-query", {
       query: "test query",
-    })) as { success: boolean; expansion: any };
+    })) as { success: boolean; error?: string; expansion: any };
 
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/query expansion failed/);
     expect(result.expansion.original).toBe("test query");
     expect(result.expansion.reformulations).toEqual([]);
   });

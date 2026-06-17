@@ -2,6 +2,7 @@ import type { ISdk } from "iii-sdk";
 import type { StateKV } from "../state/kv.js";
 import { KV, generateId } from "../state/schema.js";
 import type { Action, ActionEdge, Crystal, MemoryProvider } from "../types.js";
+import { logger } from "../logger.js";
 
 interface CrystalDigest {
   narrative: string;
@@ -86,7 +87,12 @@ export function registerCrystallizeFunction(
                   sourceIds: [crystal.id],
                 },
               })
-              .catch(() => {}),
+              .catch((err) => {
+                logger.warn("crystallize: lesson-save failed", {
+                  lesson: lesson.slice(0, 80),
+                  error: err instanceof Error ? err.message : String(err),
+                });
+              }),
           ),
         );
 
