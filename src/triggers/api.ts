@@ -879,7 +879,11 @@ export function registerApiTriggers(
     ): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::file-context", payload: req.body });
+      const fileCtxBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::file-context", payload: {
+        sessionId: asNonEmptyString(fileCtxBody.sessionId),
+        files: Array.isArray(fileCtxBody.files) ? fileCtxBody.files : [],
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1017,7 +1021,12 @@ export function registerApiTriggers(
           body: { error: "sessionId or memoryId is required" },
         };
       }
-      const result = await sdk.trigger({ function_id: "mem::forget", payload: req.body });
+      const forgetBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::forget", payload: {
+        sessionId: asNonEmptyString(forgetBody.sessionId),
+        observationIds: Array.isArray(forgetBody.observationIds) ? forgetBody.observationIds : undefined,
+        memoryId: asNonEmptyString(forgetBody.memoryId),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1033,7 +1042,11 @@ export function registerApiTriggers(
     ): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::consolidate", payload: req.body });
+      const consolidateBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::consolidate", payload: {
+        project: asNonEmptyString(consolidateBody.project),
+        minObservations: parseOptionalInt(consolidateBody.minObservations),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1047,7 +1060,10 @@ export function registerApiTriggers(
     async (req: ApiRequest<{ project?: string }>): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::patterns", payload: req.body });
+      const patternsBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::patterns", payload: {
+        project: asNonEmptyString(patternsBody.project),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1061,7 +1077,10 @@ export function registerApiTriggers(
     async (req: ApiRequest<{ project?: string }>): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::generate-rules", payload: req.body });
+      const rulesBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::generate-rules", payload: {
+        project: asNonEmptyString(rulesBody.project),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1220,7 +1239,13 @@ export function registerApiTriggers(
       if (!req.body?.anchor) {
         return { status_code: 400, body: { error: "anchor is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::timeline", payload: req.body });
+      const timelineBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::timeline", payload: {
+        anchor: timelineBody.anchor as string,
+        project: asNonEmptyString(timelineBody.project),
+        before: parseOptionalInt(timelineBody.before),
+        after: parseOptionalInt(timelineBody.after),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1296,7 +1321,11 @@ export function registerApiTriggers(
       if (!req.body?.exportData) {
         return { status_code: 400, body: { error: "exportData is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::import", payload: req.body });
+      const importBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::import", payload: {
+        exportData: importBody.exportData,
+        strategy: typeof importBody.strategy === "string" ? importBody.strategy : undefined,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1318,7 +1347,12 @@ export function registerApiTriggers(
           body: { error: "sourceId, targetId, and type are required" },
         };
       }
-      const result = await sdk.trigger({ function_id: "mem::relate", payload: req.body });
+      const relateBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::relate", payload: {
+        sourceId: relateBody.sourceId as string,
+        targetId: relateBody.targetId as string,
+        type: relateBody.type as string,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -1344,7 +1378,12 @@ export function registerApiTriggers(
           body: { error: "memoryId and newContent are required" },
         };
       }
-      const result = await sdk.trigger({ function_id: "mem::evolve", payload: req.body });
+      const evolveBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::evolve", payload: {
+        memoryId: evolveBody.memoryId as string,
+        newContent: evolveBody.newContent as string,
+        newTitle: asNonEmptyString(evolveBody.newTitle),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1535,7 +1574,10 @@ export function registerApiTriggers(
         };
       }
       try {
-        const result = await sdk.trigger({ function_id: "mem::graph-extract", payload: req.body });
+        const graphBody = req.body as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::graph-extract", payload: {
+          observations: graphBody.observations,
+        } });
         return { status_code: 200, body: result };
       } catch {
         return graphDisabledResponse();
@@ -1618,8 +1660,10 @@ export function registerApiTriggers(
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
       try {
-        const result = await sdk.trigger({ function_id: "mem::consolidate-pipeline", payload: req.body || {},
-         });
+        const pipeBody = (req.body ?? {}) as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::consolidate-pipeline", payload: {
+          tier: asNonEmptyString(pipeBody.tier),
+        } });
         return { status_code: 200, body: result };
       } catch {
         return consolidationDisabledResponse();
@@ -1648,7 +1692,12 @@ export function registerApiTriggers(
         };
       }
       try {
-        const result = await sdk.trigger({ function_id: "mem::team-share", payload: req.body });
+        const teamBody = req.body as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::team-share", payload: {
+          itemId: teamBody.itemId as string,
+          itemType: teamBody.itemType as string,
+          project: asNonEmptyString(teamBody.project),
+        } });
         return { status_code: 201, body: result };
       } catch {
         return { status_code: 404, body: { error: "Team memory not enabled" } };
@@ -1729,7 +1778,11 @@ export function registerApiTriggers(
           body: { error: "memoryIds array is required" },
         };
       }
-      const result = await sdk.trigger({ function_id: "mem::governance-delete", payload: req.body });
+      const govBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::governance-delete", payload: {
+        memoryIds: govBody.memoryIds,
+        reason: asNonEmptyString(govBody.reason),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1754,7 +1807,14 @@ export function registerApiTriggers(
     ): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::governance-bulk", payload: req.body || {} });
+      const bulkBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::governance-bulk", payload: {
+        type: Array.isArray(bulkBody.type) ? bulkBody.type : undefined,
+        dateFrom: asNonEmptyString(bulkBody.dateFrom),
+        dateTo: asNonEmptyString(bulkBody.dateTo),
+        qualityBelow: typeof bulkBody.qualityBelow === "number" ? bulkBody.qualityBelow : undefined,
+        dryRun: bulkBody.dryRun === true,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -1790,8 +1850,10 @@ export function registerApiTriggers(
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
       try {
-        const result = await sdk.trigger({ function_id: "mem::snapshot-create", payload: req.body || {},
-         });
+        const snapBody = (req.body ?? {}) as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::snapshot-create", payload: {
+          message: asNonEmptyString(snapBody.message),
+        } });
         return { status_code: 201, body: result };
       } catch {
         return { status_code: 404, body: { error: "Snapshots not enabled" } };
@@ -1812,7 +1874,10 @@ export function registerApiTriggers(
         return { status_code: 400, body: { error: "commitHash is required" } };
       }
       try {
-        const result = await sdk.trigger({ function_id: "mem::snapshot-restore", payload: req.body });
+        const restoreBody = req.body as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::snapshot-restore", payload: {
+          commitHash: restoreBody.commitHash as string,
+        } });
         return { status_code: 200, body: result };
       } catch {
         return { status_code: 404, body: { error: "Snapshots not enabled" } };
@@ -2227,7 +2292,17 @@ export function registerApiTriggers(
       if (!req.body?.title) {
         return { status_code: 400, body: { error: "title is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::action-create", payload: req.body });
+      const actCreateBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::action-create", payload: {
+        title: actCreateBody.title as string,
+        description: asNonEmptyString(actCreateBody.description),
+        priority: typeof actCreateBody.priority === "number" ? actCreateBody.priority : undefined,
+        createdBy: asNonEmptyString(actCreateBody.createdBy),
+        project: asNonEmptyString(actCreateBody.project),
+        tags: Array.isArray(actCreateBody.tags) ? actCreateBody.tags : undefined,
+        parentId: asNonEmptyString(actCreateBody.parentId),
+        edges: Array.isArray(actCreateBody.edges) ? actCreateBody.edges : undefined,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2253,7 +2328,15 @@ export function registerApiTriggers(
       if (!req.body?.actionId) {
         return { status_code: 400, body: { error: "actionId is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::action-update", payload: req.body });
+      const actUpdateBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::action-update", payload: {
+        actionId: actUpdateBody.actionId as string,
+        status: asNonEmptyString(actUpdateBody.status),
+        title: asNonEmptyString(actUpdateBody.title),
+        description: asNonEmptyString(actUpdateBody.description),
+        priority: typeof actUpdateBody.priority === "number" ? actUpdateBody.priority : undefined,
+        result: asNonEmptyString(actUpdateBody.result),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2312,7 +2395,12 @@ export function registerApiTriggers(
       if (!req.body?.sourceActionId || !req.body?.targetActionId || !req.body?.type) {
         return { status_code: 400, body: { error: "sourceActionId, targetActionId, and type are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::action-edge-create", payload: req.body });
+      const edgeBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::action-edge-create", payload: {
+        sourceActionId: edgeBody.sourceActionId as string,
+        targetActionId: edgeBody.targetActionId as string,
+        type: edgeBody.type as string,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2367,7 +2455,12 @@ export function registerApiTriggers(
       if (!req.body?.actionId || !req.body?.agentId) {
         return { status_code: 400, body: { error: "actionId and agentId are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::lease-acquire", payload: req.body });
+      const acqBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::lease-acquire", payload: {
+        actionId: acqBody.actionId as string,
+        agentId: acqBody.agentId as string,
+        ttlMs: typeof acqBody.ttlMs === "number" ? acqBody.ttlMs : undefined,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2386,7 +2479,12 @@ export function registerApiTriggers(
       if (!req.body?.actionId || !req.body?.agentId) {
         return { status_code: 400, body: { error: "actionId and agentId are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::lease-release", payload: req.body });
+      const relBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::lease-release", payload: {
+        actionId: relBody.actionId as string,
+        agentId: relBody.agentId as string,
+        result: asNonEmptyString(relBody.result),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2405,7 +2503,12 @@ export function registerApiTriggers(
       if (!req.body?.actionId || !req.body?.agentId) {
         return { status_code: 400, body: { error: "actionId and agentId are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::lease-renew", payload: req.body });
+      const renewBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::lease-renew", payload: {
+        actionId: renewBody.actionId as string,
+        agentId: renewBody.agentId as string,
+        ttlMs: typeof renewBody.ttlMs === "number" ? renewBody.ttlMs : undefined,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2416,7 +2519,7 @@ export function registerApiTriggers(
   });
 
   sdk.registerFunction("api::routine-create",
-    async (req: ApiRequest): Promise<Response> => {
+    async (req: ApiRequest<{ name: string; steps: unknown[] }>): Promise<Response> => {
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
       if (!req.body?.name || !req.body?.steps) {
@@ -2425,7 +2528,11 @@ export function registerApiTriggers(
           body: { error: "name and steps are required" },
         };
       }
-      const result = await sdk.trigger({ function_id: "mem::routine-create", payload: req.body });
+      const routineBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::routine-create", payload: {
+        name: routineBody.name as string,
+        steps: routineBody.steps,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2460,7 +2567,12 @@ export function registerApiTriggers(
       if (!req.body?.routineId) {
         return { status_code: 400, body: { error: "routineId is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::routine-run", payload: req.body });
+      const runBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::routine-run", payload: {
+        routineId: runBody.routineId as string,
+        project: asNonEmptyString(runBody.project),
+        initiatedBy: asNonEmptyString(runBody.initiatedBy),
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2503,7 +2615,14 @@ export function registerApiTriggers(
       if (!req.body?.from || !req.body?.content) {
         return { status_code: 400, body: { error: "from and content are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::signal-send", payload: req.body });
+      const sigBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::signal-send", payload: {
+        from: sigBody.from as string,
+        to: asNonEmptyString(sigBody.to),
+        content: sigBody.content as string,
+        type: asNonEmptyString(sigBody.type),
+        replyTo: asNonEmptyString(sigBody.replyTo),
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2552,7 +2671,14 @@ export function registerApiTriggers(
       if (!req.body?.name) {
         return { status_code: 400, body: { error: "name is required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::checkpoint-create", payload: req.body });
+      const cpBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::checkpoint-create", payload: {
+        name: cpBody.name as string,
+        description: asNonEmptyString(cpBody.description),
+        type: asNonEmptyString(cpBody.type),
+        linkedActionIds: Array.isArray(cpBody.linkedActionIds) ? cpBody.linkedActionIds : undefined,
+        expiresInMs: typeof cpBody.expiresInMs === "number" ? cpBody.expiresInMs : undefined,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2576,7 +2702,13 @@ export function registerApiTriggers(
       if (!req.body?.checkpointId || !req.body?.status) {
         return { status_code: 400, body: { error: "checkpointId and status are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::checkpoint-resolve", payload: req.body });
+      const resolveBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::checkpoint-resolve", payload: {
+        checkpointId: resolveBody.checkpointId as string,
+        status: resolveBody.status as string,
+        resolvedBy: asNonEmptyString(resolveBody.resolvedBy),
+        result: resolveBody.result !== undefined ? resolveBody.result : undefined,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2614,7 +2746,12 @@ export function registerApiTriggers(
       if (!req.body?.url || !req.body?.name) {
         return { status_code: 400, body: { error: "url and name are required" } };
       }
-      const result = await sdk.trigger({ function_id: "mem::mesh-register", payload: req.body });
+      const meshRegBody = req.body as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::mesh-register", payload: {
+        url: meshRegBody.url as string,
+        name: meshRegBody.name as string,
+        sharedScopes: Array.isArray(meshRegBody.sharedScopes) ? meshRegBody.sharedScopes : undefined,
+      } });
       return { status_code: 201, body: result };
     },
   );
@@ -2648,7 +2785,11 @@ export function registerApiTriggers(
       if (secretErr) return secretErr;
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::mesh-sync", payload: req.body || {} });
+      const meshSyncBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::mesh-sync", payload: {
+        peerId: asNonEmptyString(meshSyncBody.peerId),
+        direction: asNonEmptyString(meshSyncBody.direction),
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2664,7 +2805,11 @@ export function registerApiTriggers(
       if (secretErr) return secretErr;
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
-      const result = await sdk.trigger({ function_id: "mem::mesh-receive", payload: req.body || {} });
+      const meshRecBody = (req.body ?? {}) as Record<string, unknown>;
+      const result = await sdk.trigger({ function_id: "mem::mesh-receive", payload: {
+        peerId: asNonEmptyString(meshRecBody.peerId),
+        items: Array.isArray(meshRecBody.items) ? meshRecBody.items : undefined,
+      } });
       return { status_code: 200, body: result };
     },
   );
@@ -2734,7 +2879,12 @@ export function registerApiTriggers(
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
       try {
-        const result = await sdk.trigger({ function_id: "mem::flow-compress", payload: req.body || {} });
+        const flowBody = (req.body ?? {}) as Record<string, unknown>;
+        const result = await sdk.trigger({ function_id: "mem::flow-compress", payload: {
+          runId: asNonEmptyString(flowBody.runId),
+          actionIds: Array.isArray(flowBody.actionIds) ? flowBody.actionIds : undefined,
+          project: asNonEmptyString(flowBody.project),
+        } });
         return { status_code: 200, body: result };
       } catch {
         return {
@@ -2830,7 +2980,12 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.name) return { status_code: 400, body: { error: "name is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sentinel-create", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sentinel-create", payload: {
+      name: body.name as string,
+      condition: asNonEmptyString(body.condition),
+      action: asNonEmptyString(body.action),
+      type: asNonEmptyString(body.type),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sentinel-create", config: { api_path: "/agentmemory/sentinels", http_method: "POST" } });
@@ -2840,7 +2995,9 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.sentinelId) return { status_code: 400, body: { error: "sentinelId is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sentinel-trigger", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sentinel-trigger", payload: {
+      sentinelId: body.sentinelId as string,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sentinel-trigger", config: { api_path: "/agentmemory/sentinels/trigger", http_method: "POST" } });
@@ -2858,7 +3015,9 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.sentinelId) return { status_code: 400, body: { error: "sentinelId is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sentinel-cancel", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sentinel-cancel", payload: {
+      sentinelId: body.sentinelId as string,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sentinel-cancel", config: { api_path: "/agentmemory/sentinels/cancel", http_method: "POST" } });
@@ -2877,7 +3036,11 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.title) return { status_code: 400, body: { error: "title is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sketch-create", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sketch-create", payload: {
+      title: body.title as string,
+      description: asNonEmptyString(body.description),
+      project: asNonEmptyString(body.project),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sketch-create", config: { api_path: "/agentmemory/sketches", http_method: "POST" } });
@@ -2887,7 +3050,11 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.sketchId || !body?.title) return { status_code: 400, body: { error: "sketchId and title are required" } };
-    const result = await sdk.trigger({ function_id: "mem::sketch-add", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sketch-add", payload: {
+      sketchId: body.sketchId as string,
+      title: body.title as string,
+      content: asNonEmptyString(body.content),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sketch-add", config: { api_path: "/agentmemory/sketches/add", http_method: "POST" } });
@@ -2897,7 +3064,9 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.sketchId) return { status_code: 400, body: { error: "sketchId is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sketch-promote", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sketch-promote", payload: {
+      sketchId: body.sketchId as string,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sketch-promote", config: { api_path: "/agentmemory/sketches/promote", http_method: "POST" } });
@@ -2907,7 +3076,9 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.sketchId) return { status_code: 400, body: { error: "sketchId is required" } };
-    const result = await sdk.trigger({ function_id: "mem::sketch-discard", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::sketch-discard", payload: {
+      sketchId: body.sketchId as string,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::sketch-discard", config: { api_path: "/agentmemory/sketches/discard", http_method: "POST" } });
@@ -2934,7 +3105,9 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.actionIds) return { status_code: 400, body: { error: "actionIds is required" } };
-    const result = await sdk.trigger({ function_id: "mem::crystallize", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::crystallize", payload: {
+      actionIds: body.actionIds,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::crystallize", config: { api_path: "/agentmemory/crystals/create", http_method: "POST" } });
@@ -2959,7 +3132,10 @@ export function registerApiTriggers(
     const denied = checkAuth(req, secret);
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
-    const result = await sdk.trigger({ function_id: "mem::auto-crystallize", payload: body || {} });
+    const crystalBody = (body ?? {}) as Record<string, unknown>;
+    const result = await sdk.trigger({ function_id: "mem::auto-crystallize", payload: {
+      project: asNonEmptyString(crystalBody.project),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::auto-crystallize", config: { api_path: "/agentmemory/crystals/auto", http_method: "POST" } });
@@ -2968,7 +3144,10 @@ export function registerApiTriggers(
     const denied = checkAuth(req, secret);
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
-    const result = await sdk.trigger({ function_id: "mem::diagnose", payload: body || {} });
+    const diagBody = (body ?? {}) as Record<string, unknown>;
+    const result = await sdk.trigger({ function_id: "mem::diagnose", payload: {
+      project: asNonEmptyString(diagBody.project),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::diagnose", config: { api_path: "/agentmemory/diagnostics", http_method: "POST" } });
@@ -2977,7 +3156,10 @@ export function registerApiTriggers(
     const denied = checkAuth(req, secret);
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
-    const result = await sdk.trigger({ function_id: "mem::heal", payload: body || {} });
+    const healBody = (body ?? {}) as Record<string, unknown>;
+    const result = await sdk.trigger({ function_id: "mem::heal", payload: {
+      project: asNonEmptyString(healBody.project),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::heal", config: { api_path: "/agentmemory/diagnostics/heal", http_method: "POST" } });
@@ -2987,7 +3169,11 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.targetId || !body?.dimension || !body?.value) return { status_code: 400, body: { error: "targetId, dimension, and value are required" } };
-    const result = await sdk.trigger({ function_id: "mem::facet-tag", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::facet-tag", payload: {
+      targetId: body.targetId as string,
+      dimension: body.dimension as string,
+      value: body.value,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::facet-tag", config: { api_path: "/agentmemory/facets", http_method: "POST" } });
@@ -2997,7 +3183,10 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.targetId || !body?.dimension) return { status_code: 400, body: { error: "targetId and dimension are required" } };
-    const result = await sdk.trigger({ function_id: "mem::facet-untag", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::facet-untag", payload: {
+      targetId: body.targetId as string,
+      dimension: body.dimension as string,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::facet-untag", config: { api_path: "/agentmemory/facets/remove", http_method: "POST" } });
@@ -3006,7 +3195,12 @@ export function registerApiTriggers(
     const denied = checkAuth(req, secret);
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
-    const result = await sdk.trigger({ function_id: "mem::facet-query", payload: body || {} });
+    const facetQBody = (body ?? {}) as Record<string, unknown>;
+    const result = await sdk.trigger({ function_id: "mem::facet-query", payload: {
+      dimension: asNonEmptyString(facetQBody.dimension),
+      value: facetQBody.value !== undefined ? facetQBody.value : undefined,
+      targetType: asNonEmptyString(facetQBody.targetType),
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::facet-query", config: { api_path: "/agentmemory/facets/query", http_method: "POST" } });
@@ -3107,7 +3301,11 @@ export function registerApiTriggers(
     if (denied) return denied;
     const body = req.body as Record<string, unknown>;
     if (!body?.query || typeof body.query !== "string") return { status_code: 400, body: { error: "query is required" } };
-    const result = await sdk.trigger({ function_id: "mem::lesson-recall", payload: body });
+    const result = await sdk.trigger({ function_id: "mem::lesson-recall", payload: {
+      query: body.query as string,
+      project: asNonEmptyString(body.project),
+      limit: typeof body.limit === "number" ? body.limit : undefined,
+    } });
     return { status_code: 200, body: result };
   });
   sdk.registerTrigger({ type: "http", function_id: "api::lesson-search", config: { api_path: "/agentmemory/lessons/search", http_method: "POST" } });
