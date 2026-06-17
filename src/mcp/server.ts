@@ -11,6 +11,13 @@ import type {
 import { getVisibleTools } from "./tools-registry.js";
 import { timingSafeCompare } from "../auth.js";
 import { getAgentId, isAgentScopeIsolated } from "../config.js";
+import {
+  mcpTextResponse,
+  mcpPlainTextResponse,
+  mcpErrorResponse,
+  mcpFeatureDisabledResponse,
+  mcpFailedResponse,
+} from "./_response.js";
 
 type McpResponse = {
   status_code: number;
@@ -88,30 +95,19 @@ export function registerMcpEndpoints(
         switch (name) {
           case "memory_recall": {
             if (typeof args.query !== "string" || !args.query.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "query is required for memory_recall" },
-              };
+              return mcpErrorResponse(400, "query is required for memory_recall");
             }
             const format =
               typeof args.format === "string" ? args.format.trim().toLowerCase() : "full";
             if (!["full", "compact", "narrative"].includes(format)) {
-              return {
-                status_code: 400,
-                body: {
-                  error: "format must be one of: full, compact, narrative",
-                },
-              };
+              return mcpErrorResponse(400, "format must be one of: full, compact, narrative");
             }
             const tokenBudget = asNumber(args.token_budget);
             if (
               args.token_budget !== undefined &&
               (!Number.isInteger(tokenBudget) || (tokenBudget ?? 0) < 1)
             ) {
-              return {
-                status_code: 400,
-                body: { error: "token_budget must be a positive integer" },
-              };
+              return mcpErrorResponse(400, "token_budget must be a positive integer");
             }
             // #817: forward agentId so mem::search applies the same
             // isolation filter smart-search uses. Default behavior is
@@ -136,41 +132,23 @@ export function registerMcpEndpoints(
               typeof (result as { text?: unknown }).text === "string"
                 ? (result as { text: string }).text
                 : JSON.stringify(result, null, 2);
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text },
-                ],
-              },
-            };
+            return mcpPlainTextResponse(text);
           }
 
           case "memory_compress_file": {
             if (typeof args.filePath !== "string" || !args.filePath.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "filePath is required for memory_compress_file" },
-              };
+              return mcpErrorResponse(400, "filePath is required for memory_compress_file");
             }
             const result = await sdk.trigger({
               function_id: "mem::compress-file",
               payload: { filePath: args.filePath.trim() },
             });
-            return {
-              status_code: 200,
-              body: {
-                content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_save": {
             if (typeof args.content !== "string" || !args.content.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "content is required for memory_save" },
-              };
+              return mcpErrorResponse(400, "content is required for memory_save");
             }
             const type = (args.type as string) || "fact";
             const concepts =
@@ -194,27 +172,16 @@ export function registerMcpEndpoints(
               files,
               ...(project !== undefined && { project }),
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [{ type: "text", text: JSON.stringify(result) }],
-              },
-            };
+            return mcpTextResponse(result, 0);
           }
 
           case "memory_file_history": {
             if (typeof args.files !== "string" || !args.files.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "files is required for memory_file_history" },
-              };
+              return mcpErrorResponse(400, "files is required for memory_file_history");
             }
             const fileList = parseCsvList(args.files);
             if (!fileList.length) {
-              return {
-                status_code: 400,
-                body: { error: "files must contain at least one valid path" },
-              };
+              return mcpErrorResponse(400, "files must contain at least one valid path");
             }
             const payload: { sessionId?: string; files: string[] } = { files: fileList };
             const sessionId = asNonEmptyString(args.sessionId);
@@ -223,53 +190,26 @@ export function registerMcpEndpoints(
               function_id: "mem::file-context",
               payload,
             });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  {
-                    type: "text",
-                    text:
-                      (result as { context: string }).context ||
-                      "No history found.",
-                  },
-                ],
-              },
-            };
+            return mcpPlainTextResponse(
+              (result as { context: string }).context || "No history found.",
+            );
           }
 
           case "memory_patterns": {
             const result = await sdk.trigger({ function_id: "mem::patterns", payload: {
               project: args.project as string,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_sessions": {
             const sessions = await kv.list(KV.sessions);
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify({ sessions }, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse({ sessions });
           }
 
           case "memory_smart_search": {
             if (typeof args.query !== "string" || !args.query.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "query is required for memory_smart_search" },
-              };
+              return mcpErrorResponse(400, "query is required for memory_smart_search");
             }
             const expandIds = parseCsvList(args.expandIds).slice(0, 20);
             const limit = Math.max(1, Math.min(100, asNumber(args.limit, 10) ?? 10));
@@ -281,14 +221,7 @@ export function registerMcpEndpoints(
                 limit,
               },
             });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_vision_search": {
@@ -296,10 +229,7 @@ export function registerMcpEndpoints(
             const queryImageRef = typeof args.queryImageRef === "string" ? args.queryImageRef : undefined;
             const queryImageBase64 = typeof args.queryImageBase64 === "string" ? args.queryImageBase64 : undefined;
             if (!queryText && !queryImageRef && !queryImageBase64) {
-              return {
-                status_code: 400,
-                body: { error: "queryText, queryImageRef, or queryImageBase64 required" },
-              };
+              return mcpErrorResponse(400, "queryText, queryImageRef, or queryImageBase64 required");
             }
             const topK = Math.max(1, Math.min(50, asNumber(args.topK, 10) ?? 10));
             const sessionId = typeof args.sessionId === "string" ? args.sessionId : undefined;
@@ -307,22 +237,12 @@ export function registerMcpEndpoints(
               function_id: "mem::vision-search",
               payload: { queryText, queryImageRef, queryImageBase64, topK, sessionId },
             });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_timeline": {
             if (typeof args.anchor !== "string" || !args.anchor.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "anchor is required for memory_timeline" },
-              };
+              return mcpErrorResponse(400, "anchor is required for memory_timeline");
             }
             const result = await sdk.trigger({ function_id: "mem::timeline", payload: {
               anchor: args.anchor,
@@ -330,55 +250,28 @@ export function registerMcpEndpoints(
               before: (args.before as number) || 5,
               after: (args.after as number) || 5,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_profile": {
             if (typeof args.project !== "string" || !args.project.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "project is required for memory_profile" },
-              };
+              return mcpErrorResponse(400, "project is required for memory_profile");
             }
             const result = await sdk.trigger({ function_id: "mem::profile", payload: {
               project: args.project,
               refresh: args.refresh === true || args.refresh === "true",
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_export": {
             const result = await sdk.trigger({ function_id: "mem::export", payload: {} });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_relations": {
             if (typeof args.memoryId !== "string" || !args.memoryId.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "memoryId is required for memory_relations" },
-              };
+              return mcpErrorResponse(400, "memoryId is required for memory_relations");
             }
             const rawMaxHops = Number(args.maxHops);
             const rawMinConf = Number(args.minConfidence);
@@ -389,14 +282,7 @@ export function registerMcpEndpoints(
                 ? Math.max(0, Math.min(1, rawMinConf))
                 : 0,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(result, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_claude_bridge_sync": {
@@ -410,26 +296,9 @@ export function registerMcpEndpoints(
                 function_id: funcId,
                 payload: {},
               });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Claude bridge not enabled. Set CLAUDE_MEMORY_BRIDGE=true",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Claude bridge not enabled. Set CLAUDE_MEMORY_BRIDGE=true");
             }
           }
 
@@ -453,26 +322,9 @@ export function registerMcpEndpoints(
                 function_id: "mem::graph-query",
                 payload,
               });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Knowledge graph not enabled. Set GRAPH_EXTRACTION_ENABLED=true",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Knowledge graph not enabled. Set GRAPH_EXTRACTION_ENABLED=true");
             }
           }
 
@@ -481,26 +333,9 @@ export function registerMcpEndpoints(
               const result = await sdk.trigger({ function_id: "mem::consolidate-pipeline", payload: {
                 tier: args.tier as string,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Consolidation not enabled. Set CONSOLIDATION_ENABLED=true",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Consolidation not enabled. Set CONSOLIDATION_ENABLED=true");
             }
           }
 
@@ -509,36 +344,16 @@ export function registerMcpEndpoints(
               typeof args.itemId !== "string" ||
               typeof args.itemType !== "string"
             ) {
-              return {
-                status_code: 400,
-                body: { error: "itemId and itemType are required" },
-              };
+              return mcpErrorResponse(400, "itemId and itemType are required");
             }
             try {
               const result = await sdk.trigger({ function_id: "mem::team-share", payload: {
                 itemId: args.itemId,
                 itemType: args.itemType,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Team memory not enabled. Set TEAM_ID and USER_ID",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Team memory not enabled. Set TEAM_ID and USER_ID");
             }
           }
 
@@ -547,26 +362,9 @@ export function registerMcpEndpoints(
               const result = await sdk.trigger({ function_id: "mem::team-feed", payload: {
                 limit: typeof args.limit === "number" ? args.limit : 20,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Team memory not enabled. Set TEAM_ID and USER_ID",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Team memory not enabled. Set TEAM_ID and USER_ID");
             }
           }
 
@@ -576,31 +374,15 @@ export function registerMcpEndpoints(
                 operation: args.operation as string,
                 limit: typeof args.limit === "number" ? args.limit : 50,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [{ type: "text", text: "Audit query failed" }],
-                  isError: true,
-                },
-              };
+              return mcpFailedResponse("Audit query failed");
             }
           }
 
           case "memory_governance_delete": {
             if (typeof args.memoryIds !== "string") {
-              return {
-                status_code: 400,
-                body: { error: "memoryIds is required" },
-              };
+              return mcpErrorResponse(400, "memoryIds is required");
             }
             const ids = (args.memoryIds as string)
               .split(",")
@@ -611,22 +393,9 @@ export function registerMcpEndpoints(
                 memoryIds: ids,
                 reason: args.reason as string,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [{ type: "text", text: "Governance delete failed" }],
-                  isError: true,
-                },
-              };
+              return mcpFailedResponse("Governance delete failed");
             }
           }
 
@@ -635,35 +404,15 @@ export function registerMcpEndpoints(
               const result = await sdk.trigger({ function_id: "mem::snapshot-create", payload: {
                 message: args.message as string,
               } });
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    { type: "text", text: JSON.stringify(result, null, 2) },
-                  ],
-                },
-              };
+              return mcpTextResponse(result);
             } catch {
-              return {
-                status_code: 200,
-                body: {
-                  content: [
-                    {
-                      type: "text",
-                      text: "Snapshots not enabled. Set SNAPSHOT_ENABLED=true",
-                    },
-                  ],
-                },
-              };
+              return mcpFeatureDisabledResponse("Snapshots not enabled. Set SNAPSHOT_ENABLED=true");
             }
           }
 
           case "memory_action_create": {
             if (typeof args.title !== "string" || !args.title.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "title is required" },
-              };
+              return mcpErrorResponse(400, "title is required");
             }
             const edges: Array<{ type: string; targetActionId: string }> = [];
             if (typeof args.requires === "string" && args.requires.trim()) {
@@ -683,22 +432,12 @@ export function registerMcpEndpoints(
               parentId: args.parentId,
               edges: edges.length > 0 ? edges : undefined,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(actionResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(actionResult);
           }
 
           case "memory_action_update": {
             if (typeof args.actionId !== "string" || !args.actionId.trim()) {
-              return {
-                status_code: 400,
-                body: { error: "actionId is required" },
-              };
+              return mcpErrorResponse(400, "actionId is required");
             }
             const updateResult = await sdk.trigger({ function_id: "mem::action-update", payload: {
               actionId: args.actionId,
@@ -706,14 +445,7 @@ export function registerMcpEndpoints(
               result: args.result,
               priority: args.priority,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(updateResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(updateResult);
           }
 
           case "memory_frontier": {
@@ -722,14 +454,7 @@ export function registerMcpEndpoints(
               agentId: args.agentId,
               limit: args.limit,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(frontierResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(frontierResult);
           }
 
           case "memory_next": {
@@ -737,14 +462,7 @@ export function registerMcpEndpoints(
               project: args.project,
               agentId: args.agentId,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(nextResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(nextResult);
           }
 
           case "memory_lease": {
@@ -753,10 +471,7 @@ export function registerMcpEndpoints(
               typeof args.agentId !== "string" ||
               typeof args.operation !== "string"
             ) {
-              return {
-                status_code: 400,
-                body: { error: "actionId, agentId, and operation are required" },
-              };
+              return mcpErrorResponse(400, "actionId, agentId, and operation are required");
             }
             const op = args.operation as string;
             let leaseResult;
@@ -779,41 +494,21 @@ export function registerMcpEndpoints(
                 ttlMs: args.ttlMs,
               } });
             } else {
-              return {
-                status_code: 400,
-                body: { error: "operation must be acquire, release, or renew" },
-              };
+              return mcpErrorResponse(400, "operation must be acquire, release, or renew");
             }
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(leaseResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(leaseResult);
           }
 
           case "memory_routine_run": {
             if (typeof args.routineId !== "string") {
-              return {
-                status_code: 400,
-                body: { error: "routineId is required" },
-              };
+              return mcpErrorResponse(400, "routineId is required");
             }
             const runResult = await sdk.trigger({ function_id: "mem::routine-run", payload: {
               routineId: args.routineId,
               project: args.project,
               initiatedBy: args.initiatedBy,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(runResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(runResult);
           }
 
           case "memory_signal_send": {
@@ -821,10 +516,7 @@ export function registerMcpEndpoints(
               typeof args.from !== "string" ||
               typeof args.content !== "string"
             ) {
-              return {
-                status_code: 400,
-                body: { error: "from and content are required" },
-              };
+              return mcpErrorResponse(400, "from and content are required");
             }
             const sigResult = await sdk.trigger({ function_id: "mem::signal-send", payload: {
               from: args.from,
@@ -833,22 +525,12 @@ export function registerMcpEndpoints(
               type: args.type,
               replyTo: args.replyTo,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(sigResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(sigResult);
           }
 
           case "memory_signal_read": {
             if (typeof args.agentId !== "string") {
-              return {
-                status_code: 400,
-                body: { error: "agentId is required" },
-              };
+              return mcpErrorResponse(400, "agentId is required");
             }
             const readResult = await sdk.trigger({ function_id: "mem::signal-read", payload: {
               agentId: args.agentId,
@@ -856,23 +538,13 @@ export function registerMcpEndpoints(
               threadId: args.threadId,
               limit: args.limit,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(readResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(readResult);
           }
 
           case "memory_checkpoint": {
             const cpOp = args.operation as string;
             if (!cpOp) {
-              return {
-                status_code: 400,
-                body: { error: "operation is required" },
-              };
+              return mcpErrorResponse(400, "operation is required");
             }
             let cpResult;
             if (cpOp === "create") {
@@ -887,10 +559,7 @@ export function registerMcpEndpoints(
               } });
             } else if (cpOp === "resolve") {
               if (typeof args.checkpointId !== "string" || !args.checkpointId.trim()) {
-                return {
-                  status_code: 400,
-                  body: { error: "checkpointId is required for resolve operation" },
-                };
+                return mcpErrorResponse(400, "checkpointId is required for resolve operation");
               }
               cpResult = await sdk.trigger({ function_id: "mem::checkpoint-resolve", payload: {
                 checkpointId: args.checkpointId,
@@ -902,19 +571,9 @@ export function registerMcpEndpoints(
                 type: args.type,
               } });
             } else {
-              return {
-                status_code: 400,
-                body: { error: "operation must be create, resolve, or list" },
-              };
+              return mcpErrorResponse(400, "operation must be create, resolve, or list");
             }
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(cpResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(cpResult);
           }
 
           case "memory_mesh_sync": {
@@ -922,14 +581,7 @@ export function registerMcpEndpoints(
               peerId: args.peerId,
               direction: args.direction,
             } });
-            return {
-              status_code: 200,
-              body: {
-                content: [
-                  { type: "text", text: JSON.stringify(meshResult, null, 2) },
-                ],
-              },
-            };
+            return mcpTextResponse(meshResult);
           }
 
           case "memory_sentinel_create": {
@@ -958,7 +610,7 @@ export function registerMcpEndpoints(
               function_id: "mem::sentinel-create",
               payload,
             });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(snlResult, null, 2) }] } };
+            return mcpTextResponse(snlResult);
           }
 
           case "memory_sentinel_trigger": {
@@ -981,7 +633,7 @@ export function registerMcpEndpoints(
               sentinelId,
               result: snlTrigPayload,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(snlTrigResult, null, 2) }] } };
+            return mcpTextResponse(snlTrigResult);
           }
 
           case "memory_sketch_create": {
@@ -1002,7 +654,7 @@ export function registerMcpEndpoints(
               function_id: "mem::sketch-create",
               payload: sketchPayload,
             });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(skResult, null, 2) }] } };
+            return mcpTextResponse(skResult);
           }
 
           case "memory_sketch_promote": {
@@ -1017,7 +669,7 @@ export function registerMcpEndpoints(
               sketchId,
               project: args.project,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(skpResult, null, 2) }] } };
+            return mcpTextResponse(skpResult);
           }
 
           case "memory_crystallize": {
@@ -1030,7 +682,7 @@ export function registerMcpEndpoints(
               project: args.project,
               sessionId: args.sessionId,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(crysResult, null, 2) }] } };
+            return mcpTextResponse(crysResult);
           }
 
           case "memory_diagnose": {
@@ -1038,7 +690,7 @@ export function registerMcpEndpoints(
               ? args.categories.split(",").map((s: string) => s.trim()).filter(Boolean)
               : undefined;
             const diagResult = await sdk.trigger({ function_id: "mem::diagnose", payload: { categories: diagCats } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(diagResult, null, 2) }] } };
+            return mcpTextResponse(diagResult);
           }
 
           case "memory_heal": {
@@ -1049,7 +701,7 @@ export function registerMcpEndpoints(
               categories: healCats,
               dryRun: args.dryRun === true || args.dryRun === "true",
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(healResult, null, 2) }] } };
+            return mcpTextResponse(healResult);
           }
 
           case "memory_facet_tag": {
@@ -1059,7 +711,7 @@ export function registerMcpEndpoints(
               dimension: args.dimension,
               value: args.value,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(fctResult, null, 2) }] } };
+            return mcpTextResponse(fctResult);
           }
 
           case "memory_facet_query": {
@@ -1080,7 +732,7 @@ export function registerMcpEndpoints(
               matchAny: fqAny,
               targetType: args.targetType,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(fqResult, null, 2) }] } };
+            return mcpTextResponse(fqResult);
           }
 
           case "memory_verify": {
@@ -1088,7 +740,7 @@ export function registerMcpEndpoints(
               return { status_code: 400, body: { error: "id is required" } };
             }
             const verifyResult = await sdk.trigger({ function_id: "mem::verify", payload: { id: args.id } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(verifyResult, null, 2) }] } };
+            return mcpTextResponse(verifyResult);
           }
 
           case "memory_lesson_save": {
@@ -1106,7 +758,7 @@ export function registerMcpEndpoints(
               tags: lessonTags,
               source: "manual",
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(lessonSaveResult, null, 2) }] } };
+            return mcpTextResponse(lessonSaveResult);
           }
 
           case "memory_lesson_recall": {
@@ -1119,7 +771,7 @@ export function registerMcpEndpoints(
               minConfidence: args.minConfidence,
               limit: args.limit,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(lessonRecallResult, null, 2) }] } };
+            return mcpTextResponse(lessonRecallResult);
           }
 
           case "memory_reflect": {
@@ -1127,7 +779,7 @@ export function registerMcpEndpoints(
               project: args.project,
               maxClusters: args.maxClusters,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(reflectResult, null, 2) }] } };
+            return mcpTextResponse(reflectResult);
           }
 
           case "memory_insight_list": {
@@ -1136,7 +788,7 @@ export function registerMcpEndpoints(
               minConfidence: args.minConfidence,
               limit: args.limit,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(insightListResult, null, 2) }] } };
+            return mcpTextResponse(insightListResult);
           }
 
           case "memory_obsidian_export": {
@@ -1147,30 +799,24 @@ export function registerMcpEndpoints(
               vaultDir: args.vaultDir,
               types: exportTypes,
             } });
-            return { status_code: 200, body: { content: [{ type: "text", text: JSON.stringify(obsidianResult, null, 2) }] } };
+            return mcpTextResponse(obsidianResult);
           }
 
           case "memory_slot_list": {
             const result = await sdk.trigger({ function_id: "mem::slot-list", payload: {} });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_slot_get": {
             const label = asNonEmptyString(args.label);
-            if (!label) return { status_code: 400, body: { error: "label required" } };
+            if (!label) return mcpErrorResponse(400, "label required");
             const result = await sdk.trigger({ function_id: "mem::slot-get", payload: { label } });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_slot_create": {
             const label = asNonEmptyString(args.label);
-            if (!label) return { status_code: 400, body: { error: "label required" } };
+            if (!label) return mcpErrorResponse(400, "label required");
             const payload: Record<string, unknown> = { label };
             if (typeof args.content === "string") payload.content = args.content;
             if (typeof args.description === "string") payload.description = args.description;
@@ -1181,64 +827,46 @@ export function registerMcpEndpoints(
             else if (args.pinned === true || args.pinned === "true") payload.pinned = true;
             if (args.scope === "global" || args.scope === "project") payload.scope = args.scope;
             const result = await sdk.trigger({ function_id: "mem::slot-create", payload });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_slot_append": {
             const label = asNonEmptyString(args.label);
             const text = typeof args.text === "string" ? args.text : null;
-            if (!label || !text) return { status_code: 400, body: { error: "label and text required" } };
+            if (!label || !text) return mcpErrorResponse(400, "label and text required");
             const result = await sdk.trigger({ function_id: "mem::slot-append", payload: { label, text } });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_slot_replace": {
             const label = asNonEmptyString(args.label);
             if (!label || typeof args.content !== "string") {
-              return { status_code: 400, body: { error: "label and content (string) required" } };
+              return mcpErrorResponse(400, "label and content (string) required");
             }
             const result = await sdk.trigger({ function_id: "mem::slot-replace", payload: { label, content: args.content } });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_slot_delete": {
             const label = asNonEmptyString(args.label);
-            if (!label) return { status_code: 400, body: { error: "label required" } };
+            if (!label) return mcpErrorResponse(400, "label required");
             const result = await sdk.trigger({ function_id: "mem::slot-delete", payload: { label } });
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-            };
+            return mcpTextResponse(result);
           }
 
           case "memory_commit_lookup": {
             const sha = asNonEmptyString(args.sha);
-            if (!sha) return { status_code: 400, body: { error: "sha required" } };
+            if (!sha) return mcpErrorResponse(400, "sha required");
             const link = await kv.get(KV.commits, sha);
             if (!link) {
-              return {
-                status_code: 200,
-                body: { content: [{ type: "text", text: JSON.stringify({ commit: null, sessions: [] }, null, 2) }] },
-              };
+              return mcpTextResponse({ commit: null, sessions: [] });
             }
             const linkRecord = link as { sessionIds?: string[] };
             const fetched = await Promise.all(
               (linkRecord.sessionIds ?? []).map((sid) => kv.get(KV.sessions, sid)),
             );
             const sessions = fetched.filter((s) => s !== null);
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify({ commit: link, sessions }, null, 2) }] },
-            };
+            return mcpTextResponse({ commit: link, sessions });
           }
 
           case "memory_commits": {
@@ -1251,17 +879,11 @@ export function registerMcpEndpoints(
               .filter((c) => !repo || c.repo === repo)
               .sort((a, b) => ((a.linkedAt ?? "") < (b.linkedAt ?? "") ? 1 : -1))
               .slice(0, limit);
-            return {
-              status_code: 200,
-              body: { content: [{ type: "text", text: JSON.stringify({ commits: filtered }, null, 2) }] },
-            };
+            return mcpTextResponse({ commits: filtered });
           }
 
           default:
-            return {
-              status_code: 400,
-              body: { error: `Unknown tool: ${name}` },
-            };
+            return mcpErrorResponse(400, `Unknown tool: ${name}`);
         }
       } catch (err) {
         return {

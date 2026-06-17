@@ -1,11 +1,32 @@
 #!/usr/bin/env node
-//#region src/hooks/pre-tool-use.ts
+//#region src/hooks/sdk-guard.ts
+/**
+* Recursion guard shared by every hook script.
+*
+* A Claude Code session spawned via @anthropic-ai/claude-agent-sdk inherits
+* the same plugin hooks as the parent CC session. If any hook script in that
+* child session calls back into /agentmemory/* (e.g. Stop → /summarize →
+* provider.summarize() → another child session), we get unbounded recursion
+* that burns tokens and fills .claude/projects/ with ghost sessions
+* (#149 follow-up; see reported loop under v0.9.1).
+*
+* Two signals identify a SDK-child context:
+*   1. AGENTMEMORY_SDK_CHILD=1 env var — set by our agent-sdk provider
+*      before it spawns `query()`. Inherited by child processes.
+*   2. payload.entrypoint === "sdk-ts" — CC writes this into the hook
+*      stdin jsonl when the session was spawned by the Agent SDK.
+*
+* Hook scripts must call isSdkChildContext(payload) EARLY and return
+* silently when it is true.
+*/
 function isSdkChildContext(payload) {
-	if (process.env["AGENTMEMORY_SDK_CHILD"] === "1") return true;
+	if (process.env.AGENTMEMORY_SDK_CHILD === "1") return true;
 	if (!payload || typeof payload !== "object") return false;
-	return payload.entrypoint === "sdk-ts";
+	if (payload["entrypoint"] === "sdk-ts") return true;
+	return false;
 }
-const INJECT_CONTEXT = process.env["AGENTMEMORY_INJECT_CONTEXT"] === "true";
+//#endregion
+//#region src/hooks/_common.ts
 const REST_URL = process.env["AGENTMEMORY_URL"] || "http://localhost:3111";
 const SECRET = process.env["AGENTMEMORY_SECRET"] || "";
 function authHeaders() {
@@ -13,16 +34,25 @@ function authHeaders() {
 	if (SECRET) h["Authorization"] = `Bearer ${SECRET}`;
 	return h;
 }
-async function main() {
-	if (!INJECT_CONTEXT) return;
+async function readStdin() {
 	let input = "";
 	for await (const chunk of process.stdin) input += chunk;
-	let data;
+	return input;
+}
+function parseJsonInput(raw) {
 	try {
-		data = JSON.parse(input);
+		return JSON.parse(raw);
 	} catch {
-		return;
+		return null;
 	}
+}
+//#endregion
+//#region src/hooks/pre-tool-use.ts
+const INJECT_CONTEXT = process.env["AGENTMEMORY_INJECT_CONTEXT"] === "true";
+async function main() {
+	if (!INJECT_CONTEXT) return;
+	const data = parseJsonInput(await readStdin());
+	if (!data) return;
 	if (isSdkChildContext(data)) return;
 	const toolName = typeof data.tool_name === "string" ? data.tool_name : typeof data.toolName === "string" ? data.toolName : void 0;
 	if (!toolName) return;
@@ -78,7 +108,7 @@ async function main() {
 	} catch {}
 }
 main();
-
 //#endregion
-export {  };
+export {};
+
 //# sourceMappingURL=pre-tool-use.mjs.map
