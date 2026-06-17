@@ -128,7 +128,17 @@ export function registerWorkingMemoryFunctions(
 
       Promise.allSettled(
         accessUpdates.map(({ id, entry }) => kv.set(CORE_SCOPE, id, entry)),
-      ).catch(() => {});
+      ).then((results) => {
+        const failed = results.filter(
+          (r): r is PromiseRejectedResult => r.status === "rejected",
+        );
+        if (failed.length > 0) {
+          logger.warn("working-memory: core entry access-count update failed", {
+            failedCount: failed.length,
+            firstError: failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason),
+          });
+        }
+      }).catch(() => {});
 
       const archivalLines: string[] = [];
 

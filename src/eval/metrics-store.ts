@@ -1,6 +1,7 @@
 import type { FunctionMetrics } from "../types.js";
 import type { StateKV } from "../state/kv.js";
 import { KV } from "../state/schema.js";
+import { logger } from "../logger.js";
 
 export class MetricsStore {
   private cache = new Map<string, FunctionMetrics>();
@@ -43,7 +44,12 @@ export class MetricsStore {
     }
 
     this.cache.set(functionId, m);
-    await this.kv.set(KV.metrics, functionId, m).catch(() => {});
+    await this.kv.set(KV.metrics, functionId, m).catch((err) => {
+      logger.warn("metrics-store: failed to persist metrics", {
+        functionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
   }
 
   async get(functionId: string): Promise<FunctionMetrics | null> {
@@ -56,7 +62,12 @@ export class MetricsStore {
   async getAll(): Promise<FunctionMetrics[]> {
     const kvMetrics = await this.kv
       .list<FunctionMetrics>(KV.metrics)
-      .catch(() => []);
+      .catch((err) => {
+        logger.warn("metrics-store: failed to list persisted metrics", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return [] as FunctionMetrics[];
+      });
     const merged = new Map<string, FunctionMetrics>();
     for (const m of kvMetrics) merged.set(m.functionId, m);
     for (const [id, m] of this.cache) merged.set(id, m);

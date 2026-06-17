@@ -3,6 +3,7 @@ import type { HealthSnapshot } from "../types.js";
 import type { StateKV } from "../state/kv.js";
 import { KV } from "../state/schema.js";
 import { evaluateHealth } from "./thresholds.js";
+import { logger } from "../logger.js";
 
 export function registerHealthMonitor(
   sdk: ISdk,
@@ -43,7 +44,11 @@ export function registerHealthMonitor(
         { workers?: HealthSnapshot["workers"] }
       >({ function_id: "engine::workers::list", payload: {} });
       if (result?.workers) workers = result.workers;
-    } catch {}
+    } catch (err) {
+      logger.warn("Failed to list engine workers for health snapshot", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     const KV_PROBE_TIMEOUT = 5000;
     let kvConnectivity: { status: string; latencyMs?: number; error?: string };

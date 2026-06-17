@@ -5,6 +5,7 @@ import type { ISdk } from "iii-sdk";
 import type { MemoryProvider } from "../types.js";
 import type { StateKV } from "../state/kv.js";
 import { recordAudit } from "./audit.js";
+import { logger } from "../logger.js";
 
 const SENSITIVE_PATH_TERMS = [
   "secret",
@@ -174,7 +175,12 @@ export function registerCompressFileFunction(
           originalChars: original.length,
           compressedChars: compressed.length,
         });
-      } catch {}
+      } catch (err) {
+        logger.warn("compress-file: audit record failed", {
+          filePath: absolutePath,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
 
       return {
         success: true,

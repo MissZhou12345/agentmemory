@@ -116,7 +116,8 @@ export function registerQueryExpansionFunction(
         const msg = err instanceof Error ? err.message : String(err);
         logger.error("Query expansion failed", { error: msg });
         return {
-          success: true,
+          success: false,
+          error: `query expansion failed: ${msg}`,
           expansion: {
             original: query,
             reformulations: [],

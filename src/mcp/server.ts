@@ -11,6 +11,7 @@ import type {
 import { getVisibleTools } from "./tools-registry.js";
 import { timingSafeCompare } from "../auth.js";
 import { getAgentId, isAgentScopeIsolated } from "../config.js";
+import { logger } from "../logger.js";
 
 type McpResponse = {
   status_code: number;
@@ -418,7 +419,11 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_claude_bridge_sync failed", {
+                direction,
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -461,7 +466,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_graph_query failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -489,7 +497,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_consolidate failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -527,7 +538,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_team_share failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -555,7 +569,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_team_feed failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -584,7 +601,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.error("MCP memory_audit failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -619,7 +639,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.error("MCP memory_governance_delete failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -643,7 +666,10 @@ export function registerMcpEndpoints(
                   ],
                 },
               };
-            } catch {
+            } catch (err) {
+              logger.warn("MCP memory_snapshot_create failed", {
+                error: err instanceof Error ? err.message : String(err),
+              });
               return {
                 status_code: 200,
                 body: {
@@ -1264,6 +1290,10 @@ export function registerMcpEndpoints(
             };
         }
       } catch (err) {
+        logger.error("MCP tools::call handler failed", {
+          tool: name,
+          error: err instanceof Error ? err.message : String(err),
+        });
         return {
           status_code: 500,
           body: {
