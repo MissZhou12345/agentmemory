@@ -1,38 +1,24 @@
 #!/usr/bin/env node
-import { resolveProject } from "./_project.js";
-
-function isSdkChildContext(payload: unknown): boolean {
-  if (process.env["AGENTMEMORY_SDK_CHILD"] === "1") return true;
-  if (!payload || typeof payload !== "object") return false;
-  return (payload as { entrypoint?: unknown }).entrypoint === "sdk-ts";
-}
-
-const REST_URL = process.env["AGENTMEMORY_URL"] || "http://localhost:3111";
-const SECRET = process.env["AGENTMEMORY_SECRET"] || "";
-
-function authHeaders(): Record<string, string> {
-  const h: Record<string, string> = { "Content-Type": "application/json" };
-  if (SECRET) h["Authorization"] = `Bearer ${SECRET}`;
-  return h;
-}
+import {
+  isSdkChildContext,
+  resolveProject,
+  REST_URL,
+  authHeaders,
+  readStdin,
+  parseJsonInput,
+  parseSessionId,
+  fireAndForget,
+} from "./_common.js";
 
 async function main() {
-  let input = "";
-  for await (const chunk of process.stdin) {
-    input += chunk;
-  }
-
-  let data: Record<string, unknown>;
-  try {
-    data = JSON.parse(input);
-  } catch {
-    return;
-  }
+  const input = await readStdin();
+  const data = parseJsonInput(input);
+  if (!data) return;
 
   if (isSdkChildContext(data)) return;
   if (data.is_interrupt || data.isInterrupt) return;
 
-  const sessionId = ((data.session_id || data.sessionId) as string) || "unknown";
+  const sessionId = parseSessionId(data);
   const toolName = data.tool_name ?? data.toolName;
   const toolInput = data.tool_input ?? data.toolArgs;
   const error = data.error ?? data.errorMessage;
@@ -60,7 +46,7 @@ async function main() {
     }),
     signal: AbortSignal.timeout(3000),
   }).catch(() => {});
-  setTimeout(() => process.exit(0), 500).unref();
+  fireAndForget();
 }
 
 main();
